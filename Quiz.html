@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz en Temps Réel</title>
+    <link rel="stylesheet" href="Quiz.css">
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+    
+    <!-- ÉCRAN LOGIN -->
+    <div id="login-screen" class="screen active">
+        <div class="login-container">
+            <div class="logo">
+                <div class="logo-icon">🎯</div>
+                <h1>Quiz en Temps Réel</h1>
+                <p class="subtitle">Connectez-vous pour commencer</p>
+            </div>
+            
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="name">Nom</label>
+                    <input 
+                        type="text" 
+                        id="name" 
+                        placeholder="Entrez votre nom" 
+                        required
+                        autocomplete="off"
+                    >
+                </div>
+                
+                <div class="form-group">
+                    <label for="code">Code d'accès</label>
+                    <input 
+                        type="text" 
+                        id="code" 
+                        placeholder="Code d'accès" 
+                        required
+                        autocomplete="off"
+                    >
+                </div>
+                
+                <button type="submit" class="btn btn-primary">
+                    Se connecter
+                </button>
+                
+                <div id="login-message" class="message"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- DASHBOARD OPÉRATEUR -->
+    <div id="operator-screen" class="screen">
+        <header class="dashboard-header">
+            <div class="header-left">
+                <div class="logo-small">🎯</div>
+                <h2>Tableau de Bord Opérateur</h2>
+            </div>
+            <button id="logout-operator" class="btn btn-secondary">
+                Déconnexion
+            </button>
+        </header>
+
+        <div class="dashboard-content">
+            <!-- CONTRÔLES -->
+            <div class="control-panel">
+                <div class="control-card">
+                    <h3>Statut du Site</h3>
+                    <div class="status-display">
+                        <span id="site-status-text" class="status-badge">FERMÉ</span>
+                    </div>
+                    <button id="toggle-site" class="btn btn-primary">
+                        Ouvrir le site
+                    </button>
+                </div>
+
+                <div class="control-card">
+                    <h3>Code Participant</h3>
+                    <div class="code-display">
+                        <span id="current-code" class="code-value">------</span>
+                    </div>
+                    <button id="generate-code" class="btn btn-accent">
+                        Générer nouveau code
+                    </button>
+                </div>
+            </div>
+
+            <!-- STATISTIQUES -->
+            <div class="stats-panel">
+                <h3>Statistiques en Direct</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">👥</div>
+                        <div class="stat-value" id="stat-participants">0</div>
+                        <div class="stat-label">Participants</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📊</div>
+                        <div class="stat-value" id="stat-questions">0</div>
+                        <div class="stat-label">Questions envoyées</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🟢</div>
+                        <div class="stat-value" id="stat-connected">0</div>
+                        <div class="stat-label">Connectés</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ENVOI QUESTION -->
+            <div class="question-panel">
+                <h3>Envoyer une Question</h3>
+                <form id="question-form">
+                    <div class="form-group">
+                        <label for="question-text">Question</label>
+                        <input 
+                            type="text" 
+                            id="question-text" 
+                            placeholder="Quelle est la capitale de la France ?" 
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="question-type">Type de question</label>
+                        <select id="question-type" required>
+                            <option value="multiple">QCM (Choix multiples)</option>
+                            <option value="truefalse">Vrai / Faux</option>
+                        </select>
+                    </div>
+
+                    <div id="options-container">
+                        <label>Options de réponse</label>
+                        <div class="option-group">
+                            <input type="text" class="option-input" placeholder="Option 1" required>
+                            <input type="radio" name="correct" value="0" required>
+                        </div>
+                        <div class="option-group">
+                            <input type="text" class="option-input" placeholder="Option 2" required>
+                            <input type="radio" name="correct" value="1">
+                        </div>
+                        <div class="option-group">
+                            <input type="text" class="option-input" placeholder="Option 3" required>
+                            <input type="radio" name="correct" value="2">
+                        </div>
+                        <div class="option-group">
+                            <input type="text" class="option-input" placeholder="Option 4" required>
+                            <input type="radio" name="correct" value="3">
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-success">
+                            📤 Envoyer la question
+                        </button>
+                        <button type="button" id="clear-question" class="btn btn-warning">
+                            🗑️ Effacer question
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- CLASSEMENT -->
+            <div class="leaderboard-panel">
+                <h3>Classement en Direct</h3>
+                <div id="operator-leaderboard" class="leaderboard">
+                    <p class="empty-state">Aucun participant pour le moment</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD PARTICIPANT -->
+    <div id="participant-screen" class="screen">
+        <header class="dashboard-header participant-header">
+            <div class="header-left">
+                <div class="logo-small">🎯</div>
+                <div class="player-info">
+                    <span id="player-name">Joueur</span>
+                    <div class="player-stats">
+                        <span class="score">Score: <strong id="player-score">0</strong></span>
+                    </div>
+                </div>
+            </div>
+            <button id="logout-participant" class="btn btn-secondary">
+                Déconnexion
+            </button>
+        </header>
+
+        <div class="participant-content">
+            <!-- ZONE QUESTION -->
+            <div id="question-zone" class="question-zone">
+                <div id="waiting-message" class="waiting-state">
+                    <div class="waiting-icon">⏳</div>
+                    <h3>En attente de la prochaine question...</h3>
+                </div>
+
+                <div id="question-display" class="question-display" style="display: none;">
+                    <h3 id="question-title" class="question-title"></h3>
+                    <div id="answers-container" class="answers-container"></div>
+                </div>
+
+                <div id="answer-feedback" class="answer-feedback" style="display: none;"></div>
+            </div>
+
+            <!-- MINI CLASSEMENT -->
+            <div class="mini-leaderboard">
+                <h3>🏆 Top 5</h3>
+                <div id="participant-leaderboard" class="leaderboard">
+                    <p class="empty-state">Chargement...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="Quiz.js"></script>
+</body>
+</html>
